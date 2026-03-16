@@ -1,0 +1,49 @@
+using CatalogService as service from '../../srv/service';
+annotate service.Produtos with @(
+    UI.FieldGroup #GeneratedGroup : {
+        $Type : 'UI.FieldGroupType',
+        Data : [
+            {
+                $Type : 'UI.DataField',
+                Label : 'ID',
+                Value : ID,
+            },
+            {
+                $Type : 'UI.DataField',
+                Label : 'nome',
+                Value : nome,
+            },
+            {
+                $Type : 'UI.DataField',
+                Label : 'preco',
+                Value : preco,
+            },
+        ],
+    },
+    UI.Facets : [
+        {
+            $Type : 'UI.ReferenceFacet',
+            ID : 'GeneratedFacet1',
+            Label : 'General Information',
+            Target : '@UI.FieldGroup#GeneratedGroup',
+        },
+    ],
+    UI.LineItem : [
+        {
+            $Type : 'UI.DataField',
+            Label : 'ID',
+            Value : ID,
+        },
+        {
+            $Type : 'UI.DataField',
+            Label : 'nome',
+            Value : nome,
+        },
+        {
+            $Type : 'UI.DataField',
+            Label : 'preco',
+            Value : preco,
+        },
+    ],
+);
+

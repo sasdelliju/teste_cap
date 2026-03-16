@@ -1,0 +1,144 @@
+_schema-version: 3.3.0
+ID: meu-cap-app
+description: A simple CAP project.
+version: 1.0.0
+modules:
+  - name: meu-cap-app-srv
+    type: nodejs
+    path: gen/srv
+    requires:
+      - name: meu-cap-app-auth
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+    parameters:
+      buildpack: nodejs_buildpack
+      instances: 1
+    build-parameters:
+      builder: npm-ci
+  - name: meu-cap-app-app-content
+    type: com.sap.application.content
+    path: .
+    requires:
+      - name: meu-cap-app-repo-host
+        parameters:
+          content-target: true
+    build-parameters:
+      build-result: resources
+      requires:
+        - artifacts:
+            - projectcap.zip
+          name: projectcap
+          target-path: resources/
+  - name: projectcap
+    type: html5
+    path: app/project_cap
+    build-parameters:
+      build-result: dist
+      builder: custom
+      commands:
+        - npm install
+        - npm run build:cf
+        - npm ci
+        - npm run build
+      supported-platforms:
+        []
+  - name: meu-cap-app
+    type: approuter.nodejs
+    path: app/router
+    parameters:
+      keep-existing-routes: true
+      disk-quota: 256M
+      memory: 256M
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api # must be used in xs-app.json as well
+          url: ~{srv-url}
+          forwardAuthToken: true
+      - name: meu-cap-app-auth
+      - name: meu-cap-app-html5-runtime
+    provides:
+      - name: app-api
+        properties:
+          app-protocol: ${protocol}
+          app-uri: ${default-uri}
+
+  - name: meu-cap-app-app-deployer
+    type: com.sap.application.content
+    path: gen
+    requires:
+      - name: meu-cap-app-auth
+      - name: srv-api
+      - name: meu-cap-app-html5-repo-host
+        parameters:
+          content-target: true
+          config:
+            HTML5Runtime_enabled: true
+      - name: meu-cap-app-repo-host
+    build-parameters:
+      build-result: app/
+      requires:
+        - name: meucapappproject_cap
+          artifacts:
+            - project_cap.zip
+          target-path: app/
+        - name: projectcap
+resources:
+  - name: meu-cap-app-auth
+    type: org.cloudfoundry.managed-service
+    parameters:
+      config:
+        oauth2-configuration:
+          credential-types:
+            - binding-secret
+            - x509
+          redirect-uris:
+            - https://*~{app-api/app-uri}/**
+        tenant-mode: dedicated
+        xsappname: meu-cap-app-${org}-${space}
+      path: ./xs-security.json
+      service: xsuaa
+      service-plan: application
+    requires:
+      - name: app-api
+  - name: meu-cap-app-repo-host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-name: meu-cap-app-html5-service
+      service-plan: app-host
+  - name: meu-cap-app-destination-service
+    type: org.cloudfoundry.managed-service
+    parameters:
+      config:
+        HTML5Runtime_enabled: false
+        init_data:
+          instance:
+            destinations:
+              - Authentication: NoAuthentication
+                Name: ui5
+                ProxyType: Internet
+                Type: HTTP
+                URL: https://ui5.sap.com
+            existing_destinations_policy: update
+        version: 1.0.0
+      service: destination
+      service-name: meu-cap-app-destination-service
+      service-plan: lite
+  - name: meu-cap-app-html5-runtime
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-runtime
+parameters:
+  deploy_mode: html5-repo
+  enable-parallel-deployments: true
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production
